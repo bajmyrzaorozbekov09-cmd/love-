@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050817">
+<title>Для тебя</title>
+<meta name="claude:search" content="Романтическая анимация-признание: в ночном небе звёзды складываются в букву К, сердце, слово «Любимая», взрываются фейерверком и собираются в «Я люблю тебя». Начинается по касанию, с музыкой; касанием можно запускать салюты. Звёздная открытка, love page, fireworks.">
+<style>
+  html,body{margin:0;height:100%;background:#050817;overflow:hidden}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  button{position:fixed;border:0;background:none;color:#ffeccb;cursor:pointer;
+    font:italic 20px Georgia,"Noto Serif",serif;transition:opacity 1s}
+  button:focus-visible{outline:1px solid #ffd98a;outline-offset:-12px}
+  #start{inset:0;width:100%;height:100%;padding:0 0 13vh;display:flex;align-items:flex-end;justify-content:center;
+    text-shadow:0 0 18px #ffbe6b;animation:breathe 3s ease-in-out infinite}
+  #again{left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:12px 20px;font-size:16px}
+  .off{opacity:0!important;pointer-events:none;visibility:hidden;transition:opacity 1s,visibility 0s 1s}
+  @keyframes breathe{50%{opacity:.45}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button id="start">коснись неба</button>
+<button id="again" class="off">ещё раз</button>
+
+<script>
+/* ====== ЗДЕСЬ МОЖНО МЕНЯТЬ СЛОВА ====== */
+const LETTER = 'К';
+const WORD   = 'Любимая';
+const FINAL  = ['Я', 'люблю', 'тебя'];
+/* ====================================== */
+
+const TAU = Math.PI * 2, rnd = (a = 1, b = 0) => b + Math.random() * (a - b);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const startBtn = document.getElementById('start'), againBtn = document.getElementById('again');
+let W, H, D, N, sky, spacing = 5;
+
+/* ---------- звёздные спрайты ---------- */
+function sprite(rgb, spikes) {
+  const s = 96, c = document.createElement('canvas'); c.width = c.height = s;
+  const x = c.getContext('2d'), m = s / 2;
+  const r = x.createRadialGradient(m, m, 0, m, m, m);
+  r.addColorStop(0, '#fff'); r.addColorStop(.1, `rgba(${rgb},1)`);
+  r.addColorStop(.24, `rgba(${rgb},.32)`); r.addColorStop(.55, `rgba(${rgb},.07)`); r.addColorStop(1, `rgba(${rgb},0)`);
+  x.fillStyle = r; x.fillRect(0, 0, s, s);
+  if (spikes) {
+    x.globalCompositeOperation = 'lighter';
+    x.translate(m, m);
+    for (let i = 0; i < 4; i++) {
+      const l = x.createLinearGradient(0, 0, m, 0);
+      l.addColorStop(0, '#fff'); l.addColorStop(.3, `rgba(${rgb},.7)`); l.addColorStop(1, `rgba(${rgb},0)`);
+      x.fillStyle = l; x.beginPath(); x.moveTo(0, -2.6); x.lineTo(m, 0); x.lineTo(0, 2.6); x.fill();
+      x.rotate(TAU / 4);
+    }
+  }
+  return c;
+}
+const RGB = { white:'226,236,255', gold:'255,205,120', rose:'255,92,128', pink:'255,160,180', ice:'130,195,255', mint:'140,255,214' };
+const DOT = {}, STAR = {};
+for (const k in RGB) { DOT[k] = sprite(RGB[k], false); STAR[k] = sprite(RGB[k], true); }
+const pick = a => a[Math.random() * a.length | 0];
+
+/* ---------- небо ---------- */
+let tw = [];
+function makeSky() {
+  sky = document.createElement('canvas'); sky.width = W * D; sky.height = H * D;
+  const x = sky.getContext('2d'); x.scale(D, D);
+  const l = x.createLinearGradient(0, 0, 0, H);
+  l.addColorStop(0, '#03050f'); l.addColorStop(.6, '#08102a'); l.addColorStop(1, '#1c1a3a');
+  x.fillStyle = l; x.fillRect(0, 0, W, H);
+  x.globalCompositeOperation = 'lighter';
+  const L = Math.hypot(W, H), an = -.55;
+  const band = spread => {                       // точка на полосе Млечного Пути
+    const t = rnd(.6, -.6) * L, o = (Math.random() + Math.random() + Math.random() - 1.5) * spread * L;
+    return [W / 2 + Math.cos(an) * t - Math.sin(an) * o, H / 2 + Math.sin(an) * t + Math.cos(an) * o];
+  };
+  for (let i = 0; i < 70; i++) {
+    const [a, b] = band(.14), r = rnd(.2, .06) * L, q = x.createRadialGradient(a, b, 0, a, b, r);
+    q.addColorStop(0, `rgba(${pick(['70,100,190', '120,80,140', '170,90,100', '60,120,170'])},.045)`);
+    q.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = q; x.fillRect(a - r, b - r, 2 * r, 2 * r);
+  }
+  const n = W * H / 700;
+  for (let i = 0; i < n; i++) {
+    const [a, b] = i % 3 ? band(.24) : [rnd(W), rnd(H)];
+    x.fillStyle = `rgba(${pick(['255,255,255', '200,220,255', '255,225,190'])},${rnd(.5, .08)})`;
+    const s = rnd(1.3, .4); x.fillRect(a, b, s, s);
+  }
+  tw = Array.from({ length: Math.min(130, W * H / 7000) }, () =>
+    ({ x: rnd(W), y: rnd(H), s: rnd(13, 4), p: rnd(TAU), v: rnd(2.2, .5), k: pick(['white', 'ice', 'gold']) }));
+}
+
+/* ---------- формы ---------- */
+function heartPath(x, cx, cy, s) {
+  x.beginPath();
+  for (let i = 0; i <= 120; i++) {
+    const a = i / 120 * TAU;
+    x.lineTo(cx + s * 16 * Math.sin(a) ** 3,
+             cy - s * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a) + 1.5));
+  }
+  x.fill();
+}
+function lines(x, arr, maxW, maxH, cy) {
+  const F = s => x.font = `bold ${s}px Georgia,"Noto Serif","Times New Roman",serif`;
+  F(100);
+  const w = Math.max(...arr.map(t => x.measureText(t).width));
+  const s = Math.min(maxW / w * 100, maxH / (arr.length * .98));
+  F(s); x.textAlign = 'center'; x.textBaseline = 'middle';
+  arr.forEach((t, i) => x.fillText(t, W / 2, cy + (i - (arr.length - 1) / 2) * s * .98));
+  return cy + arr.length * s * .49;
+}
+const wide = () => W / H > 1.1;
+const SHAPES = {
+  letter: { draw: x => lines(x, [LETTER], W * .72, Math.min(H * .8, W * 1.1), H * .48), col: () => pick(['white', 'white', 'gold', 'ice']) },
+  heart:  { draw: x => heartPath(x, W / 2, H * .48, Math.min(W * .8, H * .72) / 33), col: () => pick(['rose', 'rose', 'rose', 'pink']) },
+  word:   { draw: x => lines(x, [WORD], W * .88, H * .5, H * .48), col: p => Math.random() < p.x / W ? pick(['pink', 'rose']) : pick(['gold', 'white']) },
+  final:  { draw: x => {
+      const b = wide() ? lines(x, [FINAL.join(' ')], W * .86, H * .4, H * .42)
+                       : lines(x, FINAL, W * .84, H * .52, H * .4);
+      const s = Math.min(W, H) * .15 / 33;
+      SHAPES.final.split = b + s * 4; heartPath(x, W / 2, b + s * 24, s);
+    }, col: p => p.y > SHAPES.final.split ? 'rose' : pick(['gold', 'gold', 'white', 'pink']) }
+};
+function sample(shape) {
+  const o = document.createElement('canvas'); o.width = W; o.height = H;
+  const x = o.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff';
+  shape.draw(x);
+  const d = x.getImageData(0, 0, W, H).data;
+  const grid = s => {
+    const r = [], hy = s * .866;
+    for (let j = 0, y = 0; y < H; y += hy, j++)
+      for (let q = j % 2 ? s / 2 : 0; q < W; q += s)
+        if (d[((y | 0) * W + (q | 0)) * 4 + 3] > 120) r.push({ x: q, y });
+    return r;
+  };
+  let lo = 1.5, hi = 40;
+  for (let i = 0; i < 13; i++) { const m = (lo + hi) / 2; grid(m).length > N * .93 ? lo = m : hi = m; }
+  const pts = grid(hi);
+  for (const p of pts) { p.x += rnd(.22, -.22) * hi; p.y += rnd(.22, -.22) * hi; p.k = shape.col(p); }
+  for (let i = pts.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [pts[i], pts[j]] = [pts[j], pts[i]]; }
+  pts.spacing = hi;
+  return pts;
+}
+
+/* ---------- главные звёзды ---------- */
+let P = [], mode = 'idle', T = 0, clock = 0, running = false, step = -1, beat = 0;
+function initStars() {
+  P = Array.from({ length: N }, () => {
+    const a = rnd(TAU), r = Math.sqrt(Math.random()) * Math.hypot(W, H) * .55;
+    return { x: W / 2 + Math.cos(a) * r, y: H / 2 + Math.sin(a) * r, vx: 0, vy: 0, z: rnd(1, -1), a: rnd(.7, .1),
+      p: rnd(TAU), v: rnd(4, 1.2), big: Math.random() < .09, s: rnd(1.25, .75), k: pick(['white', 'ice', 'gold']), e: 1 };
+  });
+}
+function morph(name, quick) {
+  const pts = sample(SHAPES[name]); spacing = pts.spacing; mode = 'form';
+  P.forEach((p, i) => {
+    const t = pts[i];
+    p.sx = p.x; p.sy = p.y; p.sa = p.a; p.halo = !t;
+    p.tx = t ? t.x : rnd(W); p.ty = t ? t.y : rnd(H); p.ta = t ? 1 : rnd(.45, .1); p.nk = t ? t.k : 'white';
+    const dx = p.tx - p.sx, dy = p.ty - p.sy, c = rnd(.75, .25);       // дуга, по которой звезда летит
+    p.cx = (p.sx + p.tx) / 2 - dy * c; p.cy = (p.sy + p.ty) / 2 + dx * c;
+    p.t = quick ? 9 : -rnd(1); p.dur = rnd(2, 1.3);
+  });
+}
+function burst() {
+  mode = 'burst';
+  for (const p of P) {
+    const a = Math.atan2(p.y - H / 2, p.x - W / 2) + rnd(.7, -.7), s = rnd(1, .1) * Math.max(W, H) * .95;
+    p.vx = Math.cos(a) * s; p.vy = Math.sin(a) * s - 90;
+  }
+  flash(W / 2, H * .48, 'gold', 1.4); boom(1);
+}
+
+/* ---------- фейерверк ---------- */
+let rockets = [], sparks = [], flashes = [], comets = [], nextFw = 0, nextComet = 2;
+const flash = (x, y, k, s) => flashes.push({ x, y, k, s, l: 1 });
+function launch(x, y, kind) {
+  rockets.push({ x: x + rnd(50, -50), y: H + 10, sx: 0, tx: x, ty: y, t: 0, y0: H + 10, kind });
+  rockets[rockets.length - 1].x0 = rockets[rockets.length - 1].x;
+}
+function explode(x, y, kind) {
+  const R = Math.min(Math.max(W, 520), H) * rnd(.62, .45), k = pick(['gold', 'rose', 'ice', 'pink', 'mint']), k2 = pick(['white', 'gold']);
+  const n = Math.min(W < 600 ? 170 : 300, 3600 - sparks.length);
+  for (let i = 0; i < n; i++) {
+    let vx, vy, a = i / n * TAU;
+    if (kind === 'heart') {
+      const q = rnd(1.03, .95) / 17 * R;
+      vx = 16 * Math.sin(a) ** 3 * q;
+      vy = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * q;
+    } else if (kind === 'ring') {
+      const q = (i % 3 ? 1 : .5) * rnd(1.07, .93); vx = Math.cos(a) * R * q; vy = Math.sin(a) * R * q * .8;
+    } else {
+      const u = rnd(1, -1), s = Math.sqrt(1 - u * u), b = rnd(TAU), q = R * rnd(1.08, .85);
+      vx = Math.cos(b) * s * q; vy = u * q;
+    }
+    sparks.push({ x, y, vx, vy, l: 1, d: 1 / rnd(2.7, 1.6), p: rnd(TAU), big: i % 7 === 0, will: kind === 'willow',
+      k: kind === 'heart' ? pick(['rose', 'pink']) : kind === 'willow' ? 'gold' : i % 3 ? k : k2 });
+  }
+  flash(x, y, kind === 'heart' ? 'rose' : k, 1); boom(.6);
+}
+
+/* ---------- звук ---------- */
+let ac, out, nextNote = 0, noteI = 0;
+function audio() {
+  try {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination);
+      const d = ac.createDelay(1), f = ac.createGain(); d.delayTime.value = .42; f.gain.value = .42;
+      out.connect(d); d.connect(f); f.connect(d); f.connect(ac.destination);
+    }
+    ac.resume(); nextNote = ac.currentTime + .1; noteI = 0;
+  } catch (e) { ac = null; }
+}
+function tone(f, t, len, v, type = 'sine') {
+  const o = ac.createOscillator(), a = ac.createGain(); o.type = type; o.frequency.value = f;
+  a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(v, t + (len > 2 ? .7 : .012));
+  a.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(a); a.connect(out); o.start(t); o.stop(t + len);
+}
+const CH = [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67]], hz = m => 440 * 2 ** ((m - 69) / 12);
+function music() {
+  if (!ac || ac.state !== 'running') return;
+  if (nextNote < ac.currentTime - .5) nextNote = ac.currentTime;   // вкладка была свёрнута
+  while (nextNote < ac.currentTime + .3) {
+    const c = CH[(noteI >> 3) % 4], i = noteI % 8;
+    if (!i) { c.forEach(m => tone(hz(m - 12), nextNote, 4, .045, 'triangle')); }
+    tone(hz(c[[0, 2, 1, 3, 2, 3, 1, 2][i]] + 12), nextNote, 1.6, i ? .09 : .13);
+    noteI++; nextNote += .42;
+  }
+}
+let noise;
+function boom(v) {
+  if (!ac || ac.state !== 'running') return;
+  if (!noise) { noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = rnd(1, -1) * (1 - i / d.length) ** 4; }
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain();
+  s.buffer = noise; s.playbackRate.value = rnd(.8, .5); f.type = 'lowpass'; f.frequency.value = 420; a.gain.value = v * .55;
+  s.connect(f); f.connect(a); a.connect(ac.destination); s.start();
+}
+
+/* ---------- сценарий (секунды) ---------- */
+const PLAN = [
+  [0,    () => morph('letter')],
+  [6,    () => morph('heart')],
+  [12.5, () => morph('word')],
+  [18.5, () => { burst(); nextFw = .7; }],
+  [27,   () => { morph('final'); nextFw = 3.5; }],
+  [33,   () => againBtn.classList.remove('off')]
+];
+let show = 0;
+function update(dt) {
+  clock += dt;
+  if (running) {
+    T += dt;
+    while (step + 1 < PLAN.length && T >= PLAN[step + 1][0]) PLAN[++step][1]();
+    if (step >= 3) {
+      nextFw -= dt;
+      if (nextFw <= 0) {
+        if (step === 3 && T < 25.5) {
+          const kind = ['ball', 'heart', 'willow', 'ring', 'ball', 'willow'][show++ % 6];
+          launch(kind === 'heart' ? W / 2 : rnd(.86, .14) * W, rnd(.42, .2) * H, kind); nextFw = rnd(.48, .2);
+        } else if (step > 3) { launch((Math.random() < .5 ? rnd(.25, .08) : rnd(.92, .75)) * W, rnd(.28, .12) * H, pick(['ball', 'willow', 'ring', 'heart'])); nextFw = rnd(3, 1.6); }
+      }
+    }
+    music();
+  }
+  for (const p of P) {
+    if (mode === 'form') {
+      p.t += dt;
+      const u = clamp(p.t / p.dur), e = u * u * u * (u * (u * 6 - 15) + 10), i = 1 - e; p.e = e;
+      p.x = i * i * p.sx + 2 * i * e * p.cx + e * e * p.tx;
+      p.y = i * i * p.sy + 2 * i * e * p.cy + e * e * p.ty;
+      p.a = p.sa + (p.ta - p.sa) * e; if (e > .5) p.k = p.nk;
+    } else if (mode === 'burst') {
+      const f = Math.exp(-1.5 * dt); p.vx *= f; p.vy = p.vy * f + 42 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.a += (.13 - p.a) * dt * .8; p.e = 0;
+    } else {                                   // медленная галактика до начала
+      const x = p.x - W / 2, y = p.y - H / 2, w = dt * 22 / (60 + Math.hypot(x, y));
+      p.x -= y * w; p.y += x * w;
+    }
+  }
+  rockets = rockets.filter(r => {
+    r.t += dt / 1.05; const e = 1 - (1 - Math.min(1, r.t)) ** 2;
+    r.x = r.x0 + (r.tx - r.x0) * e; r.y = r.y0 + (r.ty - r.y0) * e;
+    if (Math.random() < dt * 70) sparks.push({ x: r.x, y: r.y, vx: rnd(14, -14), vy: rnd(50, 10), l: .6, d: 1.3, p: 0, k: 'gold' });
+    if (r.t >= 1) { explode(r.x, r.y, r.kind); return false; }
+    return true;
+  });
+  sparks = sparks.filter(s => {
+    const f = Math.exp(-(s.will ? 1.7 : 2.3) * dt); s.vx *= f; s.vy = s.vy * f + (s.will ? 95 : 60) * dt;
+    s.x += s.vx * dt; s.y += s.vy * dt; return (s.l -= s.d * dt * (s.will ? .75 : 1)) > 0;
+  });
+  flashes = flashes.filter(f => (f.l -= dt * 1.5) > 0);
+  if ((nextComet -= dt) < 0) { nextComet = rnd(7, 3); comets.push({ x: rnd(W), y: rnd(H * .35), a: rnd(.7, .35) + (Math.random() < .5 ? 0 : Math.PI / 2 + .5), l: 1 }); }
+  comets = comets.filter(c => { c.x += Math.cos(c.a) * 620 * dt; c.y += Math.sin(c.a) * 620 * dt; return (c.l -= dt * 1.1) > 0; });
+}
+
+/* ---------- рисование ---------- */
+const put = (im, x, y, s, a) => { if (a > .01) { g.globalAlpha = a > 1 ? 1 : a; g.drawImage(im, x - s / 2, y - s / 2, s, s); } };
+function streak(x, y, x2, y2, rgb, a, w) {
+  g.globalAlpha = clamp(a); g.strokeStyle = `rgb(${rgb})`; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+}
+let mx = 0, my = 0, px = 0, py = 0;
+function render() {
+  g.setTransform(D, 0, 0, D, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  g.drawImage(sky, 0, 0, W, H); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  px += (mx - px) * .05; py += (my - py) * .05;
+  for (const s of tw) put(STAR[s.k], s.x - px * 8, s.y - py * 8, s.s * 1.7, .3 + .5 * Math.sin(clock * s.v + s.p));
+  for (const c of comets) {
+    const a = Math.sin(c.l * Math.PI);
+    for (let i = 0; i < 8; i++) streak(c.x, c.y, c.x - Math.cos(c.a) * (8 - i) * 18, c.y - Math.sin(c.a) * (8 - i) * 18, RGB.white, a * .12, 1.6);
+    put(STAR.white, c.x, c.y, 26, a);
+  }
+  for (const f of flashes) put(DOT[f.k], f.x, f.y, Math.max(W, H) * 1.5 * f.s, f.l * f.l * .3);
+  const soft = step >= 4 ? .6 : 1;
+  for (const s of sparks) {
+    const a = Math.min(1, s.l * 1.6) * soft, tl = s.will ? .13 : .06;
+    streak(s.x, s.y, s.x - s.vx * tl, s.y - s.vy * tl, RGB[s.k], a * .5, 1.3);
+    const q = s.l < .5 ? .5 + .5 * Math.sin(clock * 26 + s.p) : 1;
+    put((s.big ? STAR : DOT)[s.k], s.x, s.y, s.big ? 30 : 16, a * q);
+  }
+  for (const r of rockets) put(STAR.gold, r.x, r.y, 30, 1);
+
+  // лёгкий поворот фигуры в 3D + сердцебиение
+  const an = Math.sin(clock * .7) * .16 + px * .22, ca = Math.cos(an), sa = Math.sin(an), dep = Math.min(W, H) * .05;
+  let pulse = 1;
+  if (step === 1) { const b = (T % 1.15) / 1.15; pulse = 1 + .06 * Math.exp(-(((b - .1) / .07) ** 2)) + .04 * Math.exp(-(((b - .32) / .08) ** 2)); }
+  const base = clamp(spacing * 2.7, 8, 28);
+  for (const p of P) {
+    let x = p.x, y = p.y;
+    if (!p.halo && p.e) {
+      const e = p.e, dx = (x - W / 2) * pulse, dy = (y - H * .48) * pulse, z = p.z * dep;
+      const f = 1 + ((dx * sa + z * ca) / (Math.max(W, H) * 1.8));
+      x += (W / 2 + (dx * ca - z * sa) * f - x) * e; y += (H * .48 + (dy + py * p.z * 5) * f - y) * e;
+    }
+    const q = .74 + .3 * Math.sin(clock * p.v + p.p);
+    if (mode === 'burst') streak(x, y, x - p.vx * .05, y - p.vy * .05, RGB[p.k], p.a * .4, 1.2);
+    put((p.big ? STAR : DOT)[p.k], x, y, base * p.s * (p.big ? 2.3 * (.75 + .35 * q) : 1), p.a * q);
+  }
+}
+
+/* ---------- запуск ---------- */
+function resize() {
+  const w = innerWidth, h = innerHeight; if (!w || !h || (w === W && h === H)) return;
+  const first = !W; W = w; H = h; D = Math.min(devicePixelRatio || 1, 2);
+  cv.width = W * D; cv.height = H * D; makeSky();
+  if (first) { N = W < 700 ? 1700 : 2600; initStars(); }
+  else if (running && mode === 'form') morph([, , , , 'final', 'final'][step] || ['letter', 'heart', 'word'][step], true);
+}
+function begin() {
+  audio(); startBtn.classList.add('off'); againBtn.classList.add('off');
+  T = 0; step = -1; show = 0; running = true;
+}
+startBtn.onclick = begin; againBtn.onclick = begin;
+addEventListener('resize', resize);
+addEventListener('pointermove', e => { mx = e.clientX / W * 2 - 1; my = e.clientY / H * 2 - 1; });
+cv.addEventListener('pointerdown', e => { if (step >= 3) launch(e.clientX, e.clientY, pick(['heart', 'ball', 'willow', 'ring'])); });
+resize();
+let last = performance.now();
+function frame(n) { const dt = Math.min(.04, (n - last) / 1000); last = n; if (!W) resize(); if (W) { update(Math.max(0, dt)); render(); } requestAnimationFrame(frame); }
+const jump = +new URLSearchParams(location.search).get('t');   // ?t=10 — открыть стоп-кадр на 10-й секунде
+if (jump) { startBtn.style.display = 'none'; running = true; for (let i = 0; i < jump * 60; i++) update(1 / 60); render(); }
+else requestAnimationFrame(frame);
+</script>
+</body>
+</html>
